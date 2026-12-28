@@ -1,0 +1,37 @@
+name: osc-adv-64 (reports of independent_ips_bias)
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        required: true
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: bias, args: "--output results/independent_ips_bias.md"}
+          - {name: peaked, args: "--temperatures 0.25 0.1 0.05 --output results/independent_ips_peaked.md"}
+          - {name: peaked-4005, args: "--seed 4005 --temperatures 0.25 0.1 0.05 --output results/seed4005.md"}
+          - {name: bias-main, ref: main-code, args: "--output results/independent_ips_bias.md"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_ref }}
+          fetch-depth: 2
+      - run: |
+          if [ "${{ matrix.ref }}" = main-code ]; then git checkout -q HEAD~1; fi
+          echo "checked-out SHA: $(git rev-parse HEAD)"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e .
+      - run: python -m recarena.independent_ips_bias --slate-sizes 2 3 5 --users 1000000 --batches 20 --seed 4004 ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: results/
